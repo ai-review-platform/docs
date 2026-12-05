@@ -71,14 +71,16 @@ const WorkspaceMockFactory =
   ResourceMockFactory.createFactory(Workspace);
 
 // Внутри конкретного теста:
-const responseBody = new WorkspaceMockFactory()
+const responseBody = WorkspaceMockFactory
   .setValue('name', 'Frontend Team')
   .mock();
 ```
 
 Фабрики ресурсов объявляй в начале тестового файла. Значения для конкретного сценария задавай внутри теста.
 
-Пути импортов, модели и API фабрики в примерах условные: они показывают подход, который нужно реализовать в проекте. Обычного TypeScript interface для такой генерации недостаточно — Resource должен предоставлять описание структуры во время выполнения.
+Resources — модели API на стороне Frontend. В примерах путь `@api/resources` условный: используй модуль ресурсов Frontend, когда он появится в проекте. Синтаксис фабрики основан на показанном рабочем подходе; сама инфраструктура в платформе ещё не реализована.
+
+Для генерации фабрика использует экземпляр класса ресурса и доступное во время выполнения описание его структуры и связей. Обычного TypeScript interface для этого недостаточно. В рабочем примере для связей предусмотрен отдельный модуль метаданных.
 
 ### Изменение ресурса: Book и BookV2
 
@@ -104,7 +106,7 @@ import { BookV2 } from '@api/resources';
 const BookMockFactory =
   ResourceMockFactory.createFactory(BookV2);
 
-const responseBody = new BookMockFactory()
+const responseBody = BookMockFactory
   .setValue('title', 'Евгений Онегин')
   .mock();
 ```
@@ -117,34 +119,146 @@ const responseBody = new BookMockFactory()
 
 При этом переход на `BookV2` не отменяет обновление проверок, если изменилось само поведение интерфейса. Например, тест отображения имени автора должен учитывать переход с `author` на `author.fullname`. Описание ресурса тоже должно соответствовать реальному API.
 
-### Коллекции, страницы и связанные ресурсы
+### Отдельный ресурс — mock()
 
-Выбирай результат фабрики по контракту запроса:
-
-| Что возвращает API | Метод фабрики |
-| --- | --- |
-| Отдельный ресурс | `mock()` |
-| Коллекцию | `mockCollection({ size })` |
-| Страницу с метаданными пагинации | `mockPage({ pageSize, total })` |
-| Ссылку на ресурс | `mockReference()` |
-
-Например, для списка и пустого состояния:
+Используй `mock()`, когда endpoint возвращает одну сущность:
 
 ```typescript
-const responseBody = new WorkspaceMockFactory()
-  .mockCollection({ size: 3 });
-
-const emptyResponse = new WorkspaceMockFactory()
-  .mockCollection({ size: 0 });
+const workspace = WorkspaceMockFactory
+  .setValue('name', 'Frontend Team')
+  .mock();
 ```
 
-Эти методы создают ответ в формате ресурса: коллекция может содержать обёртку и метаданные, а не только массив объектов. Точный формат задаёт контракт API.
+В показанной реализации результат обёрнут в ресурс:
+
+```typescript
+{
+  kind: 'Workspace',
+  attributes: {
+    name: 'Frontend Team',
+    // Остальные поля заполняет фабрика.
+  },
+}
+```
+
+Названия ресурсов и полей здесь условные. Формат ответа должен соответствовать контракту проекта.
+
+### Коллекция — mockCollection()
+
+Используй `mockCollection({ size })`, когда endpoint возвращает коллекцию без общего количества записей:
+
+```typescript
+server.get('/api/v1/workspaces', () => {
+  return WorkspaceMockFactory.mockCollection({ size: 3 });
+});
+```
+
+Метод создаёт `size` ресурсов через `mock()` и собирает ответ:
+
+```typescript
+{
+  kind: 'Collection',
+  contents: [
+    // Три ресурса с kind и attributes.
+  ],
+}
+```
+
+Для проверки пустого состояния задай `size: 0`:
+
+```typescript
+server.get('/api/v1/workspaces', () => {
+  return WorkspaceMockFactory.mockCollection({ size: 0 });
+});
+```
+
+Интерфейс получит `{ kind: 'Collection', contents: [] }`. Это успешный ответ без данных.
+
+### Страница — mockPage()
+
+Используй `mockPage({ pageSize, total })`, когда endpoint возвращает страницу с общим количеством записей:
+
+```typescript
+server.get('/api/v1/workspaces', () => {
+  return WorkspaceMockFactory.mockPage({
+    pageSize: 2,
+    total: 15,
+  });
+});
+```
+
+В показанной реализации `pageSize` определяет число ресурсов в `contents`, а `total` — общее количество записей:
+
+```typescript
+{
+  kind: 'Page',
+  contents: [
+    // Два ресурса с kind и attributes.
+  ],
+  total: 15,
+}
+```
+
+Так можно проверить отображение текущей страницы и общего количества элементов. Для полностью пустого результата используй `pageSize: 0, total: 0`.
+
+`mockPage()` формирует ответ с заданными параметрами. Сам по себе он не обрабатывает номер страницы, фильтры или параметры запроса — соответствующее поведение задаётся в обработчике MirageJS.
+
+### Ссылка на ресурс — mockReference()
+
+Когда поле по контракту содержит ссылку, в рабочей реализации для неё есть отдельный метод:
+
+```typescript
+const reference = WorkspaceMockFactory
+  .mockReference('id', 'Workspace');
+```
+
+Он возвращает `Reference` с видом ресурса, именем поля идентификатора и сгенерированным UUID:
+
+```typescript
+{
+  kind: 'Reference',
+  resourceKind: 'Workspace',
+  identifier: {
+    name: 'id',
+    value: '<сгенерированный UUID>',
+  },
+}
+```
+
+Этот метод создаёт ссылку, а не сам связанный ресурс. Если идентификатор значим для сценария, задай его явно при подготовке ссылки через `setValue()` поля соответствующего ресурса.
 
 ### Значения для сценария
 
 Имя, по которому ищешь элемент в тесте, задавай явно. Для остальных значений можно использовать Faker с фиксированным seed. Это позволяет генерировать вспомогательные данные, сохраняя воспроизводимость.
 
-Настройки одного сценария должны оставаться внутри него. В примерах для каждого набора данных создаётся свежий экземпляр фабрики, поэтому `setValue` из одного теста не влияет на другой.
+В показанной реализации `setValue()` и `setGenerator()` возвращают копию фабрики с новой настройкой. Исходная фабрика сохраняет прежние настройки:
+
+```typescript
+const teamWorkspace = WorkspaceMockFactory
+  .setValue('name', 'Frontend Team');
+
+const personalWorkspace = WorkspaceMockFactory
+  .setValue('name', 'Personal');
+
+// У каждой ветки своё значение name.
+const team = teamWorkspace.mock();
+const personal = personalWorkspace.mock();
+```
+
+Используй возвращённую фабрику — сохрани её в переменную или продолжи цепочку. Вызов `WorkspaceMockFactory.setValue('name', 'Frontend Team')` без использования результата не изменит исходную фабрику.
+
+`setGenerator()` задаёт функцию для генерации значения поля:
+
+```typescript
+const factory = WorkspaceMockFactory
+  .setGenerator('name', () => faker.company.name());
+
+const responseBody = factory.mockCollection({ size: 3 });
+```
+
+При заполнении полей фабрика также учитывает `options.overrides`: в показанном фрагменте эти значения проверяются первыми. Порядок применения остальных источников значений зависит от полной реализации.
+
+Копирование настроек через `new Map()` поверхностное. Если в `setValue()` передан объект, не изменяй его вложенные поля между тестами: сама ссылка на объект при таком копировании остаётся общей.
 
 ## 3. Мокирование HTTP-запросов
 
@@ -210,7 +324,7 @@ describe('Workspace Create', () => {
   it('should create workspace with valid data', async () => {
     // Arrange
     const user = userEvent.setup();
-    const responseBody = new WorkspaceMockFactory()
+    const responseBody = WorkspaceMockFactory
       .setValue('name', 'Frontend Team')
       .mock();
 
