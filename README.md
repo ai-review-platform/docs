@@ -29,6 +29,7 @@
 
 ## Разделы
 
+- [`DOCUMENTATION_MAP.md`](DOCUMENTATION_MAP.md) — навигация по документации, источники истины и статусы материалов;
 - [`flows/authentication.md`](flows/authentication.md) — целевой сценарий аутентификации;
 - [`guidelines/testing-principles.md`](guidelines/testing-principles.md) — общие принципы тестирования;
 - [`guidelines/testing-guidelines.md`](guidelines/testing-guidelines.md) — рабочие рекомендации по frontend-тестам, требующие синхронизации с фактическим стеком.
