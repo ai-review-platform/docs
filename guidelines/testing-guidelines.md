@@ -2,26 +2,40 @@
 
 ## 1. Организация тестов
 
-### Расположение и имена файлов
+### Текущий стек
 
-Unit-тест отдельной функции размещай рядом с её кодом. Интеграционные тесты пользовательской функциональности собирай в `tests/` внутри feature.
+В репозитории [frontend](https://github.com/ai-review-platform/frontend) запусти `npm run test:unit` для Vitest или `npm run test:e2e` для Playwright. Для первого запуска E2E установи Chromium командой `npx playwright install chromium`.
 
 ```text
-features/workspace/
-├── model/
-│   ├── validate-workspace-name.ts
-│   └── validate-workspace-name.test.ts
-├── ui/
-└── tests/
-    ├── workspace-create.test.ts
-    └── workspace-delete.test.ts
+src/app/
+├── __tests__/
+│   └── app.test.tsx
+├── providers/
+│   └── app-providers.tsx
+└── app.tsx
+e2e/
+└── language.spec.ts
 ```
 
-Называй файл по функциональности или операции. В `workspace-create.test.ts` должны находиться разные сценарии создания рабочего пространства: валидация, успешная отправка и ошибки. Не разделяй их на файлы `create-success` и `create-error`.
+Vitest запускает файлы `**/*.test.tsx` в `src/`. Размещай их в `__tests__` соответствующего модуля. Для E2E используй `e2e/*.spec.ts`. Объединяй сценарии одной операции в одном файле, например `features/workspace/__tests__/workspace-create.test.tsx`.
 
-Тест может начинаться с кнопки в Header, открывать модалку через роутер и завершаться созданием рабочего пространства. Его имя при этом отражает создание, а не один из участвующих компонентов.
+### React и провайдеры
 
-Общие настройки, моки и helpers размещай в `src/test-utils/`. То, что нужно только одной feature, оставляй внутри неё. Для E2E используй отдельную директорию `e2e/` и расширение `.spec.ts`; для Frontend Unit и Integration — `.test.ts`.
+В [app.test.tsx](https://github.com/ai-review-platform/frontend/blob/main/src/app/__tests__/app.test.tsx) React Testing Library рендерит приложение в jsdom. Тест подставляет экземпляр i18next с локальными словарями и устанавливает русский язык перед рендером. Playwright проверяет загрузку словарей в браузере.
+
+Пример из сценария смены языка с подготовкой через локальный помощник `renderApp`
+
+```tsx
+it('switches to English', async () => {
+  await renderApp();
+  fireEvent.click(screen.getByRole('button', { name: 'Английский' }));
+  expect(await screen.findByRole('heading', { name: 'AI Code Review Assistant' })).toBeDefined();
+});
+```
+
+Для компонентов, которым нужен контекст, используй `AppProviders`. Новый корень получает собственный клиент TanStack Query. При повторном рендере того же дерева кэш сохраняется. В тестах будущих форм TanStack Form проверяй доступные поля, сообщения валидации и результат отправки.
+
+Примеры рабочих пространств ниже показывают возможные сценарии. MirageJS, `@testing-library/user-event`, Resources и ResourceMockFactory в текущем frontend отсутствуют. Фрагменты с ними иллюстрируют подход к будущей интеграции.
 
 ### Набор сценариев
 
@@ -38,7 +52,7 @@ features/workspace/
 
 Бери ограничения и ожидаемое поведение из требований. Не придумывай максимальную длину имени или обязательность закрытия модалки ради теста.
 
-На Frontend проверяй, как интерфейс реагирует на ответ API. Сам ответ задавай через MirageJS. Проверку того, как Backend сохраняет данные и формирует ответ, выполняй в Backend-тестах.
+На frontend проверяй реакцию интерфейса на контролируемый ответ API. Сохранение данных проверяй в тестах backend.
 
 ### Названия describe и it
 
@@ -259,23 +273,23 @@ const responseBody = factory.mockCollection({ size: 3 });
 
 ### Успешные ответы и ошибки
 
-При отправке формы приложение выполняет обычный путь: компонент обрабатывает действие, сервис отправляет запрос, интерфейс получает результат. MirageJS перехватывает этот запрос и возвращает ответ, который ты задаёшь для сценария.
+При отправке формы приложение выполняет обычный путь: компонент обрабатывает действие, функция из `api` отправляет запрос, интерфейс получает результат. MirageJS перехватывает этот запрос и возвращает ответ, который ты задаёшь для сценария.
 
 Зарегистрируй обработчик до открытия страницы или отправки формы:
 
-```typescript
+```tsx
 server.post('/api/v1/workspaces', () => {
   return new Response(201, {}, responseBody);
 });
 
-await render(WorkspaceCreate);
+render(<WorkspaceCreate />);
 ```
 
 HTTP-статус и тело должны соответствовать реальному контракту endpoint. Если запрос отправляется при открытии страницы, обработчик должен быть зарегистрирован до `render`.
 
 Для ошибки задай отдельный ответ в соответствующем тесте:
 
-```typescript
+```tsx
 server.post('/api/v1/workspaces', () => {
   return new Response(500, {}, { message: 'Internal Server Error' });
 });
@@ -291,7 +305,7 @@ server.post('/api/v1/workspaces', () => {
 
 ```typescript
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/angular';
+import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createServer, Response } from 'miragejs';
 
@@ -323,7 +337,7 @@ describe('Workspace Create', () => {
       return new Response(201, {}, responseBody);
     });
 
-    await render(WorkspaceCreate);
+    render(<WorkspaceCreate />);
 
     // Act
     await user.type(
@@ -413,7 +427,7 @@ expect(screen.queryByRole('alert')).toBeNull();
 
 ### Действия пользователя
 
-Создавай `userEvent.setup()` внутри теста и выполняй клики и ввод с `await`.
+Для простых действий текущие тесты используют `fireEvent` из `@testing-library/react`. В примерах с дополнительным пакетом `@testing-library/user-event` создавай `userEvent.setup()` внутри теста и выполняй клики и ввод с `await`.
 
 ```typescript
 await user.click(screen.getByRole('button', { name: 'Обновить' }));
@@ -424,10 +438,10 @@ expect(await screen.findByText('Frontend Team')).toBeTruthy();
 
 ### Ожидание изменения состояния
 
-Для появления элемента достаточно `findBy…`. Если уже существующий элемент должен изменить состояние, используй `waitFor` из Angular Testing Library:
+Для появления элемента достаточно `findBy…`. Если уже существующий элемент должен изменить состояние, используй `waitFor` из React Testing Library:
 
 ```typescript
-import { waitFor } from '@testing-library/angular';
+import { waitFor } from '@testing-library/react';
 
 await waitFor(() => {
   const button = screen.getByRole('button', { name: 'Создать' });
