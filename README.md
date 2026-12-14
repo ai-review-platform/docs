@@ -23,7 +23,7 @@
 | Репозиторий | Ответственность | Документация |
 | --- | --- | --- |
 | `docs` | Системная архитектура, бизнес-процессы и сквозные решения | Этот репозиторий |
-| `frontend` | Angular-приложение и frontend-инфраструктура | [`frontend/README.md`](https://github.com/ai-review-platform/frontend/blob/main/README.md), `frontend/docs/architecture.md` |
+| `frontend` | React-приложение на TypeScript и Vite | [`frontend/README.md`](https://github.com/ai-review-platform/frontend/blob/main/README.md), [архитектура frontend](https://github.com/ai-review-platform/frontend/blob/main/docs/architecture.md) |
 | `backend` | Go-сервис и серверная бизнес-логика | [`backend/README.md`](https://github.com/ai-review-platform/backend/blob/main/README.md), `backend/docs/architecture.md` |
 | `pipeline` | Общие GitHub Actions, кэширование и quality gates | [`pipeline/README.md`](https://github.com/ai-review-platform/pipeline) |
 
@@ -32,7 +32,7 @@
 - [`DOCUMENTATION_MAP.md`](DOCUMENTATION_MAP.md) — навигация по документации, источники истины и статусы материалов;
 - [`flows/authentication.md`](flows/authentication.md) — целевой сценарий аутентификации;
 - [`guidelines/testing-principles.md`](guidelines/testing-principles.md) — общие принципы тестирования;
-- [`guidelines/testing-guidelines.md`](guidelines/testing-guidelines.md) — рабочие рекомендации по frontend-тестам, требующие синхронизации с фактическим стеком.
+- [`guidelines/testing-guidelines.md`](guidelines/testing-guidelines.md) — тестирование React с Vitest, React Testing Library и Playwright.
 
 ## Правило размещения
 

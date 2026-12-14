@@ -21,7 +21,7 @@
 | Работать с backend | [Backend README](https://github.com/ai-review-platform/backend/blob/main/README.md) и [Backend Architecture](https://github.com/ai-review-platform/backend/blob/main/docs/architecture.md) | Go-скелет и целевые правила |
 | Работать с CI | [Pipeline README](https://github.com/ai-review-platform/pipeline/blob/main/README.md) и [cache inputs](https://github.com/ai-review-platform/pipeline/blob/main/docs/frontend-cache-inputs.md) | Реализовано частично |
 | Изучить общие принципы тестирования | [Testing Principles](guidelines/testing-principles.md) | Актуализируется |
-| Изучить практические frontend-тесты | [Testing Guidelines](guidelines/testing-guidelines.md) | Черновик, требует синхронизации со стеком |
+| Изучить практические frontend-тесты | [Testing Guidelines](guidelines/testing-guidelines.md) | React, Vitest и Playwright. Примеры будущих API отмечены отдельно |
 
 ## Где находится источник истины
 
